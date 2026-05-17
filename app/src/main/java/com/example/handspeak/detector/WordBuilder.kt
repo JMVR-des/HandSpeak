@@ -89,4 +89,18 @@ class WordBuilder {
 
         return currentWord
     }
+
+    fun deleteLastWord() {
+        if (currentWord.isNotEmpty()) {
+            // Elimina los espacios al final si los hay
+            val trimmed = currentWord.trimEnd()
+            val lastSpaceIndex = trimmed.lastIndexOf(" ")
+
+            currentWord = if (lastSpaceIndex == -1) {
+                "" // Era la única palabra, borra todo
+            } else {
+                currentWord.substring(0, lastSpaceIndex + 1) // Borra hasta el último espacio
+            }
+        }
+    }
 }

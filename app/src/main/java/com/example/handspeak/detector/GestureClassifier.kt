@@ -33,35 +33,16 @@ class GestureClassifier {
         // =========================================
 
         if (handType == "Left") {
+            val fist = !thumbUp && !indexUp && !middleUp && !ringUp && !pinkyUp
+            val peace = !thumbUp && indexUp && middleUp && !ringUp && !pinkyUp
+            val onlyIndex = !thumbUp && indexUp && !middleUp && !ringUp && !pinkyUp
+            val onlyPinky = !thumbUp && !indexUp && !middleUp && !ringUp && pinkyUp
 
             return when {
-
-                // 👍 DELETE
-                thumbUp &&
-                        !indexUp &&
-                        !middleUp &&
-                        !ringUp &&
-                        !pinkyUp ->
-
-                    "DELETE"
-
-                // ✌️ CLEAR
-                indexUp &&
-                        middleUp &&
-                        !ringUp &&
-                        !pinkyUp ->
-
-                    "CLEAR"
-
-                // 🖐️ SPACE
-                thumbUp &&
-                        indexUp &&
-                        middleUp &&
-                        ringUp &&
-                        pinkyUp ->
-
-                    "SPACE"
-
+                onlyIndex -> "DELETE"
+                fist -> "DELETE_WORD"
+                peace -> "SPACE"
+                onlyPinky -> "COPY"
                 else -> "?"
             }
         }

@@ -11,8 +11,6 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 
 class HandDetector(
     context: Context,
-
-    // landmarks + letra + tipo de mano
     private val onResult: (
         List<List<NormalizedLandmark>>,
         String,
@@ -21,120 +19,72 @@ class HandDetector(
 ) {
 
     private val landmarker: HandLandmarker
-
-    // clasificador
     private val classifier = GestureClassifier()
-
-    // rotación
     private var frameRotation: Int = 0
 
-    init {
+    // ========================================================
+    // VARIABLES PARA EL ENTRENAMIENTO DEL DATASET
+    // ========================================================
+    var isTrainingMode: Boolean = false
+    var targetLabel: String = "A" // La letra o comando que vas a registrar
 
+    init {
         val baseOptions = BaseOptions.builder()
             .setModelAssetPath("hand_landmarker.task")
             .build()
 
-        val options =
-            HandLandmarker.HandLandmarkerOptions.builder()
-                .setBaseOptions(baseOptions)
-                .setRunningMode(RunningMode.LIVE_STREAM)
-                .setNumHands(2)
+        val options = HandLandmarker.HandLandmarkerOptions.builder()
+            .setBaseOptions(baseOptions)
+            .setRunningMode(RunningMode.LIVE_STREAM)
+            .setNumHands(2) // Mantenemos soporte para capturar comandos o señas
+            .setResultListener { result, _ ->
+                val hands = result.landmarks()
+                var detectedLetter = "?"
+                var handType = "Unknown"
 
-                .setResultListener { result, _ ->
+                if (hands.isNotEmpty()) {
+                    val hand = hands[0] // Tomamos la mano principal enfocada
+                    handType = result.handedness()[0][0].categoryName()
 
-                    val hands = result.landmarks()
-
-                    Log.d(
-                        "HAND_DETECTOR",
-                        "Manos detectadas: ${hands.size}"
-                    )
-
-                    var detectedLetter = "?"
-                    var handType = "Unknown"
-
-                    // =====================================
-                    // SI EXISTE UNA MANO
-                    // =====================================
-
-                    if (hands.isNotEmpty()) {
-
-                        val hand = hands[0]
-
-                        // LEFT / RIGHT
-                        handType =
-                            result.handedness()[0][0]
-                                .categoryName()
-
-                        // CLASIFICAR
-                        detectedLetter =
-                            classifier.classify(
-                                hand,
-                                handType
-                            )
-
-                        Log.d(
-                            "LETTER",
-                            "Letra: $detectedLetter"
-                        )
-
-                        Log.d(
-                            "HAND_TYPE",
-                            "Tipo: $handType"
-                        )
+                    // MODO ENTRENAMIENTO: Captura de coordenadas puras
+                    if (isTrainingMode) {
+                        exportLandmarksToCSV(hand, targetLabel)
+                        detectedLetter = "GRABANDO... $targetLabel"
+                    } else {
+                        // MODO NORMAL: Clasificación por reglas actuales
+                        detectedLetter = classifier.classify(hand, handType)
                     }
-
-                    // =====================================
-                    // ENVIAR RESULTADOS
-                    // =====================================
-
-                    onResult(
-                        hands,
-                        detectedLetter,
-                        handType
-                    )
                 }
-                .build()
 
-        landmarker =
-            HandLandmarker.createFromOptions(
-                context,
-                options
-            )
+                onResult(hands, detectedLetter, handType)
+            }
+            .build()
+
+        landmarker = HandLandmarker.createFromOptions(context, options)
     }
 
-    // =========================================
-    // DETECCIÓN
-    // =========================================
+    // ========================================================
+    // FUNCIÓN DE CONVERSIÓN A CSV PARA LOGCAT
+    // ========================================================
+    private fun exportLandmarksToCSV(hand: List<NormalizedLandmark>, label: String) {
+        val csvBuilder = StringBuilder()
 
-    fun detect(
-        bitmap: Bitmap,
-        timestamp: Long,
-        rotation: Int
-    ) {
+        // Cada mano tiene 21 puntos. Recorremos cada punto e imprimimos su X, Y, Z
+        for (landmark in hand) {
+            csvBuilder.append(landmark.x()).append(",")
+            csvBuilder.append(landmark.y()).append(",")
+            csvBuilder.append(landmark.z()).append(",")
+        }
 
-        frameRotation = rotation
+        // Al final de las 63 coordenadas (21 puntos x 3 ejes), agregamos la etiqueta
+        csvBuilder.append(label)
 
-        val mpImage =
-            BitmapImageBuilder(bitmap).build()
-
-        landmarker.detectAsync(
-            mpImage,
-            timestamp
-        )
+        // Imprimimos en el Logcat con una etiqueta única para filtrarlo fácilmente
+        Log.i("DATASET_EXPORT", csvBuilder.toString())
     }
 
-    // opcional
-    fun detect(
-        bitmap: Bitmap,
-        timestamp: Long
-    ) {
-
-        val mpImage =
-            BitmapImageBuilder(bitmap).build()
-
-        landmarker.detectAsync(
-            mpImage,
-            timestamp
-        )
+    fun detect(bitmap: Bitmap, timestamp: Long) {
+        val mpImage = BitmapImageBuilder(bitmap).build()
+        landmarker.detectAsync(mpImage, timestamp)
     }
 }

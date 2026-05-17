@@ -1,6 +1,7 @@
 package com.example.handspeak
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.TextView
@@ -56,39 +57,28 @@ class MainActivity : AppCompatActivity() {
                 // =========================================
 
                 if (handType == "Left") {
-
                     when (letter) {
-
-                        // ✌️ BORRAR TODO
-                        "CLEAR" -> {
-
-                            wordBuilder.clear()
-
-                            txtGesture.text =
-                                "TODO BORRADO 🗑️"
-
-                            return@runOnUiThread
-                        }
-
-                        // 👍 BORRAR ÚLTIMA LETRA
                         "DELETE" -> {
-
                             wordBuilder.deleteLast()
-
-                            txtGesture.text =
-                                "Texto: ${wordBuilder.getText()}"
-
+                            txtGesture.text = "Texto: ${wordBuilder.getText()}"
                             return@runOnUiThread
                         }
-
-                        // 🖐️ ESPACIO
+                        "DELETE_WORD" -> {
+                            wordBuilder.deleteLastWord() // Usamos la nueva función
+                            txtGesture.text = "Texto: ${wordBuilder.getText()}"
+                            return@runOnUiThread
+                        }
                         "SPACE" -> {
-
                             wordBuilder.addSpace()
-
-                            txtGesture.text =
-                                "Texto: ${wordBuilder.getText()}"
-
+                            txtGesture.text = "Texto: ${wordBuilder.getText()}"
+                            return@runOnUiThread
+                        }
+                        "COPY" -> {
+                            // Lógica para copiar al portapapeles de Android
+                            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            val clip = android.content.ClipData.newPlainText("LSEC_Text", wordBuilder.getText())
+                            clipboard.setPrimaryClip(clip)
+                            txtGesture.text = "¡Copiado al portapapeles!"
                             return@runOnUiThread
                         }
                     }
@@ -125,6 +115,13 @@ class MainActivity : AppCompatActivity() {
                             "Texto: $word"
             }
         }
+
+        // ========================================================
+        // ⚡ MODIFICACIÓN PARA CAPTURAR EL DATASET ⚡
+        // ========================================================
+                detector.isTrainingMode = true  // Activa la grabadora de datos
+                detector.targetLabel = "DELETE_ALL"      // Asigna la letra que vas a registrar en esta sesión
+        // ========================================================
 
         if (hasCameraPermission()) {
             val preview = Preview.Builder().build()
