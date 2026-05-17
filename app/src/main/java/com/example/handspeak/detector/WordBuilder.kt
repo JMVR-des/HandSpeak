@@ -3,104 +3,80 @@ package com.example.handspeak.detector
 class WordBuilder {
 
     private var currentWord = ""
-
-    // última letra detectada
     private var lastLetter = ""
-
-    // tiempo del último cambio
     private var lastTime = 0L
+    private val delayMs = 700 // Tiempo de espera para confirmar la letra (puedes ajustarlo)
 
-    // tiempo mínimo para aceptar letra
-    private val delayMs = 800
+    // Candado para controlar el gesto continuo actual
+    private var isLetterAddedForCurrentGesture = false
 
     fun process(letter: String): String {
-
         val currentTime = System.currentTimeMillis()
 
-        // ignorar letras inválidas
+        // Si la mano desaparece, se mueve o no está clara, abrimos el candado
         if (letter == "?") {
+            lastLetter = ""
+            isLetterAddedForCurrentGesture = false
             return currentWord
         }
 
-        // si cambia la letra
+        // Si cambia la letra (o regresa tras un "?")
         if (letter != lastLetter) {
-
             lastLetter = letter
             lastTime = currentTime
-
+            isLetterAddedForCurrentGesture = false
             return currentWord
         }
 
-        // si mantiene la misma letra cierto tiempo
-        if (currentTime - lastTime > delayMs) {
-
-            // evitar repetir infinitamente
-            if (!currentWord.endsWith(letter)) {
-
-                currentWord += letter
-            }
-
-            // reiniciar temporizador
-            lastTime = currentTime
+        // Si mantiene la misma letra el tiempo suficiente y NO ha sido añadida en este intento
+        if (currentTime - lastTime > delayMs && !isLetterAddedForCurrentGesture) {
+            currentWord += letter
+            isLetterAddedForCurrentGesture = true // Bloquea más adiciones hasta que levante o cambie la mano
         }
 
         return currentWord
     }
 
     fun clear() {
-
         currentWord = ""
         lastLetter = ""
+        isLetterAddedForCurrentGesture = false
     }
-
-// ======================================
-// BORRAR ÚLTIMA LETRA
-// ======================================
 
     fun deleteLast() {
-
         if (currentWord.isNotEmpty()) {
-
-            currentWord =
-                currentWord.dropLast(1)
+            currentWord = currentWord.dropLast(1)
         }
-    }
-
-// ======================================
-// AGREGAR ESPACIO
-// ======================================
-
-    fun addSpace() {
-
-        if (
-            currentWord.isNotEmpty() &&
-            !currentWord.endsWith(" ")
-        ) {
-
-            currentWord += " "
-        }
-    }
-
-// ======================================
-// OBTENER TEXTO ACTUAL
-// ======================================
-
-    fun getText(): String {
-
-        return currentWord
+        resetGestureState()
     }
 
     fun deleteLastWord() {
         if (currentWord.isNotEmpty()) {
-            // Elimina los espacios al final si los hay
             val trimmed = currentWord.trimEnd()
             val lastSpaceIndex = trimmed.lastIndexOf(" ")
-
             currentWord = if (lastSpaceIndex == -1) {
-                "" // Era la única palabra, borra todo
+                ""
             } else {
-                currentWord.substring(0, lastSpaceIndex + 1) // Borra hasta el último espacio
+                currentWord.substring(0, lastSpaceIndex + 1)
             }
         }
+        resetGestureState()
+    }
+
+    fun addSpace() {
+        if (currentWord.isNotEmpty() && !currentWord.endsWith(" ")) {
+            currentWord += " "
+        }
+        resetGestureState()
+    }
+
+    fun getText(): String {
+        return currentWord
+    }
+
+    // Función auxiliar para resetear estados tras un comando externo
+    private fun resetGestureState() {
+        lastLetter = ""
+        isLetterAddedForCurrentGesture = false
     }
 }

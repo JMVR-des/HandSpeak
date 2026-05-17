@@ -136,7 +136,7 @@ class MainActivity : AppCompatActivity() {
         // ⚡ MODIFICACIÓN PARA CAPTURAR EL DATASET ⚡
         // ========================================================
         //        detector.isTrainingMode = true  // Activa la grabadora de datos
-        //        detector.targetLabel = "READ_ALL"      // Asigna la letra que vas a registrar en esta sesión
+        //        detector.targetLabel = "Z"      // Asigna la letra que vas a registrar en esta sesión
         // ========================================================
 
         if (hasCameraPermission()) {
