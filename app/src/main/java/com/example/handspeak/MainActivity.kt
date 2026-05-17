@@ -17,6 +17,10 @@ import com.example.handspeak.detector.HandDetector
 import com.example.handspeak.overlay.HandOverlayView
 import com.example.handspeak.detector.WordBuilder
 import android.speech.tts.TextToSpeech
+import android.view.View
+import android.widget.Button
+import android.widget.ImageView
+import com.google.android.material.card.MaterialCardView
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -26,6 +30,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtGesture: TextView
     private lateinit var detector: HandDetector
     private val wordBuilder = WordBuilder()
+    private lateinit var imgAlphabetGuide: ImageView
+    private lateinit var cardCommandsGuide: MaterialCardView
+    private lateinit var btnToggleAlphabet: Button
+    private lateinit var btnToggleCommands: Button
     private lateinit var textToSpeech: TextToSpeech
     private var lastSpokenWord = ""
     private val CAMERA_REQUEST_CODE = 100
@@ -47,6 +55,40 @@ class MainActivity : AppCompatActivity() {
         previewView = findViewById(R.id.previewView)
         handOverlay = findViewById(R.id.handOverlay)
         txtGesture = findViewById(R.id.txtGesture)
+        imgAlphabetGuide = findViewById(R.id.imgAlphabetGuide)
+        cardCommandsGuide = findViewById(R.id.cardCommandsGuide)
+        btnToggleAlphabet = findViewById(R.id.btnToggleAlphabet)
+        btnToggleCommands = findViewById(R.id.btnToggleCommands)
+
+
+        btnToggleAlphabet.setOnClickListener {
+            if (imgAlphabetGuide.visibility == View.VISIBLE) {
+                imgAlphabetGuide.visibility = View.GONE
+                btnToggleAlphabet.text = "Ver Abecedario"
+            } else {
+                imgAlphabetGuide.visibility = View.VISIBLE
+                btnToggleAlphabet.text = "Ocultar Abecedario"
+
+                // Retoque UX: Si abres el abecedario, ocultamos los comandos para que no se estorben
+                cardCommandsGuide.visibility = View.GONE
+                btnToggleCommands.text = "Ver Comandos"
+            }
+        }
+
+// Acción del Botón "Ver Comandos"
+        btnToggleCommands.setOnClickListener {
+            if (cardCommandsGuide.visibility == View.VISIBLE) {
+                cardCommandsGuide.visibility = View.GONE
+                btnToggleCommands.text = "Ver Comandos"
+            } else {
+                cardCommandsGuide.visibility = View.VISIBLE
+                btnToggleCommands.text = "Ocultar Comandos"
+
+                // Retoque UX: Si abres los comandos, ocultamos el abecedario
+                imgAlphabetGuide.visibility = View.GONE
+                btnToggleAlphabet.text = "Ver Abecedario"
+            }
+        }
 
         detector = HandDetector(this) { hands, letter, handType ->
 
