@@ -60,4 +60,7 @@ dependencies {
 
 // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    // TensorFlow Lite para ejecutar nuestro modelo personalizado
+    implementation("org.tensorflow:tensorflow-lite:2.14.0")
 }

@@ -19,7 +19,7 @@ class HandDetector(
 ) {
 
     private val landmarker: HandLandmarker
-    private val classifier = GestureClassifier()
+    private val classifier = GestureClassifier(context)
     private var frameRotation: Int = 0
 
     // ========================================================

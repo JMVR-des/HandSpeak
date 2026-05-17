@@ -30,6 +30,8 @@ class MainActivity : AppCompatActivity() {
     private var lastSpokenWord = ""
     private val CAMERA_REQUEST_CODE = 100
 
+    private var lastLeftCommand = "" // Rastrea el último comando ejecutado para evitar bucles
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -49,64 +51,78 @@ class MainActivity : AppCompatActivity() {
         detector = HandDetector(this) { hands, letter, handType ->
 
             runOnUiThread {
-
                 handOverlay.setHands(hands)
 
                 // =========================================
-                // MANO IZQUIERDA = COMANDOS
+                // MANO IZQUIERDA = COMANDOS REQUERIDOS
                 // =========================================
-
                 if (handType == "Left") {
+                    // Si la IA no detecta nada pones el candado en blanco y sales
+                    if (letter == "?") {
+                        lastLeftCommand = ""
+                        txtGesture.text = "Texto: ${wordBuilder.getText()}"
+                        return@runOnUiThread
+                    }
+
+                    // [PROBLEMA 1] CANDADO: Si el gesto es el mismo del fotograma anterior, no hace nada
+                    if (letter == lastLeftCommand) {
+                        return@runOnUiThread
+                    }
+
+                    // Guardamos el gesto actual para bloquear el siguiente fotograma idéntico
+                    lastLeftCommand = letter
+
+                    // Ejecutar la acción una sola vez por aparición
                     when (letter) {
                         "DELETE" -> {
                             wordBuilder.deleteLast()
-                            txtGesture.text = "Texto: ${wordBuilder.getText()}"
-                            return@runOnUiThread
+                            textToSpeech.speak("Borrado", TextToSpeech.QUEUE_FLUSH, null, null) // [PROBLEMA 4]
                         }
                         "DELETE_WORD" -> {
-                            wordBuilder.deleteLastWord() // Usamos la nueva función
-                            txtGesture.text = "Texto: ${wordBuilder.getText()}"
-                            return@runOnUiThread
+                            wordBuilder.deleteLastWord()
+                            textToSpeech.speak("Palabra borrada", TextToSpeech.QUEUE_FLUSH, null, null) // [PROBLEMA 4]
+                        }
+                        "DELETE_ALL" -> { // [PROBLEMA 2] Corregido el nombre aquí
+                            wordBuilder.clear()
+                            textToSpeech.speak("Todo borrado", TextToSpeech.QUEUE_FLUSH, null, null) // [PROBLEMA 4]
                         }
                         "SPACE" -> {
                             wordBuilder.addSpace()
-                            txtGesture.text = "Texto: ${wordBuilder.getText()}"
-                            return@runOnUiThread
+                            textToSpeech.speak("Espacio", TextToSpeech.QUEUE_FLUSH, null, null) // [PROBLEMA 4]
                         }
                         "COPY" -> {
-                            // Lógica para copiar al portapapeles de Android
                             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             val clip = android.content.ClipData.newPlainText("LSEC_Text", wordBuilder.getText())
                             clipboard.setPrimaryClip(clip)
-                            txtGesture.text = "¡Copiado al portapapeles!"
-                            return@runOnUiThread
+                            textToSpeech.speak("Copiado", TextToSpeech.QUEUE_FLUSH, null, null)
+                        }
+                        "READ_ALL" -> { // [PROBLEMA 5] Gesto para leer todo el texto
+                            val todoElTexto = wordBuilder.getText()
+                            if (todoElTexto.isNotEmpty()) {
+                                textToSpeech.speak(todoElTexto, TextToSpeech.QUEUE_FLUSH, null, null)
+                            } else {
+                                textToSpeech.speak("Texto vacío", TextToSpeech.QUEUE_FLUSH, null, null)
+                            }
                         }
                     }
+
+                    txtGesture.text = "Texto: ${wordBuilder.getText()}"
+                    return@runOnUiThread // [PROBLEMA 2] Corta el flujo aquí para que la mano izquierda NUNCA intente escribir en el wordBuilder
+                } else {
+                    // Si la mano en pantalla no es la izquierda, liberamos el candado de comandos
+                    lastLeftCommand = ""
                 }
 
                 // =========================================
                 // MANO DERECHA = ESCRIBIR
                 // =========================================
-
+                val oldWord = wordBuilder.getText() // Guardamos cómo estaba el texto antes
                 val word = wordBuilder.process(letter)
 
-                // =========================================
-                // VOZ
-                // =========================================
-
-                if (
-                    word.isNotEmpty() &&
-                    word != lastSpokenWord
-                ) {
-
-                    textToSpeech.speak(
-                        word,
-                        TextToSpeech.QUEUE_FLUSH,
-                        null,
-                        null
-                    )
-
-                    lastSpokenWord = word
+                // [PROBLEMA 4] TTS inteligente: Solo habla si el tamaño del texto aumentó (se agregó una letra nueva)
+                if (word.length > oldWord.length) {
+                    val ultimaLetra = word.last().toString()
+                    textToSpeech.speak(ultimaLetra, TextToSpeech.QUEUE_FLUSH, null, null)
                 }
 
                 txtGesture.text =
@@ -119,8 +135,8 @@ class MainActivity : AppCompatActivity() {
         // ========================================================
         // ⚡ MODIFICACIÓN PARA CAPTURAR EL DATASET ⚡
         // ========================================================
-                detector.isTrainingMode = true  // Activa la grabadora de datos
-                detector.targetLabel = "DELETE_ALL"      // Asigna la letra que vas a registrar en esta sesión
+        //        detector.isTrainingMode = true  // Activa la grabadora de datos
+        //        detector.targetLabel = "READ_ALL"      // Asigna la letra que vas a registrar en esta sesión
         // ========================================================
 
         if (hasCameraPermission()) {
