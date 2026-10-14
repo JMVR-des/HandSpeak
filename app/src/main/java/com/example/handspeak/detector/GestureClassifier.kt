@@ -1,164 +1,78 @@
 package com.example.handspeak.detector
 
+import android.content.Context
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
+import org.tensorflow.lite.Interpreter
+import java.io.FileInputStream
+import java.nio.MappedByteBuffer
+import java.nio.channels.FileChannel
 
-class GestureClassifier {
+class GestureClassifier(context: Context) {
+
+    private var interpreter: Interpreter? = null
+    private var labels: List<String> = emptyList()
+
+    init {
+        try {
+            // 1. Cargar el modelo .tflite desde la carpeta assets
+            val modelBuffer = loadModelFile(context, "modelo_lsec.tflite")
+            interpreter = Interpreter(modelBuffer)
+
+            // 2. Cargar las etiquetas de texto
+            labels = context.assets.open("labels.txt").bufferedReader().readLines()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 
     fun classify(
         hand: List<NormalizedLandmark>,
         handType: String
     ): String {
+        if (interpreter == null || labels.isEmpty() || hand.size < 21) return "?"
 
-        // =========================================
-        // DEDOS ARRIBA / ABAJO
-        // =========================================
+        // 3. Convertir los 21 puntos de la mano en un arreglo plano de 63 números (X, Y, Z)
+        val inputFlat = FloatArray(63)
+        for (i in 0 until 21) {
+            inputFlat[i * 3] = hand[i].x()
+            inputFlat[i * 3 + 1] = hand[i].y()
+            inputFlat[i * 3 + 2] = hand[i].z()
+        }
 
-        val thumbUp =
-            hand[4].y() < hand[3].y()
+        // 4. Preparar el contenedor donde la IA dejará las probabilidades
+        // Será una matriz de 1 fila por la cantidad de letras que entrenaron
+        val output = Array(1) { FloatArray(labels.size) }
 
-        val indexUp =
-            hand[8].y() < hand[6].y()
+        // 5. Ejecutar la IA
+        interpreter?.run(inputFlat, output)
 
-        val middleUp =
-            hand[12].y() < hand[10].y()
+        // 6. Buscar cuál de todas las opciones tiene la probabilidad más alta
+        val probabilities = output[0]
+        var maxIndex = 0
+        var maxProbability = probabilities[0]
 
-        val ringUp =
-            hand[16].y() < hand[14].y()
-
-        val pinkyUp =
-            hand[20].y() < hand[18].y()
-
-        // =========================================
-        // MANO IZQUIERDA = COMANDOS
-        // =========================================
-
-        if (handType == "Left") {
-
-            return when {
-
-                // 👍 DELETE
-                thumbUp &&
-                        !indexUp &&
-                        !middleUp &&
-                        !ringUp &&
-                        !pinkyUp ->
-
-                    "DELETE"
-
-                // ✌️ CLEAR
-                indexUp &&
-                        middleUp &&
-                        !ringUp &&
-                        !pinkyUp ->
-
-                    "CLEAR"
-
-                // 🖐️ SPACE
-                thumbUp &&
-                        indexUp &&
-                        middleUp &&
-                        ringUp &&
-                        pinkyUp ->
-
-                    "SPACE"
-
-                else -> "?"
+        for (i in probabilities.indices) {
+            if (probabilities[i] > maxProbability) {
+                maxProbability = probabilities[i]
+                maxIndex = i
             }
         }
 
-        // =========================================
-        // MANO DERECHA = LETRAS
-        // =========================================
-
-        return when {
-
-            // =====================================
-            // A -> puño cerrado
-            // =====================================
-
-            !indexUp &&
-                    !middleUp &&
-                    !ringUp &&
-                    !pinkyUp ->
-
-                "A"
-
-            // =====================================
-            // B -> mano abierta
-            // =====================================
-
-            indexUp &&
-                    middleUp &&
-                    ringUp &&
-                    pinkyUp &&
-                    !thumbUp &&
-
-// dedos juntos
-                    kotlin.math.abs(hand[8].x() - hand[12].x()) < 0.08f &&
-                    kotlin.math.abs(hand[12].x() - hand[16].x()) < 0.08f &&
-                    kotlin.math.abs(hand[16].x() - hand[20].x()) < 0.08f ->
-
-                "B"
-
-            // =====================================
-            // D -> solo índice
-            // =====================================
-
-            indexUp &&
-                    !middleUp &&
-                    !ringUp &&
-                    !pinkyUp ->
-
-                "D"
-
-            // =====================================
-            // I -> solo meñique
-            // =====================================
-
-            !indexUp &&
-                    !middleUp &&
-                    !ringUp &&
-                    pinkyUp ->
-
-                "I"
-
-            // =====================================
-            // L -> pulgar + índice
-            // =====================================
-
-            thumbUp &&
-                    indexUp &&
-                    !middleUp &&
-                    !ringUp &&
-                    !pinkyUp &&
-
-                    hand[4].x() < hand[3].x() ->
-
-                "L"
-            // =====================================
-            // V -> índice y medio
-            // =====================================
-
-            indexUp &&
-                    middleUp &&
-                    !ringUp &&
-                    !pinkyUp ->
-
-                "V"
-
-            // =====================================
-            // Y -> pulgar + meñique
-            // =====================================
-
-            thumbUp &&
-                    !indexUp &&
-                    !middleUp &&
-                    !ringUp &&
-                    pinkyUp ->
-
-                "Y"
-
-            else -> "?"
+        // 7. Filtro de confianza: Si la IA está menos de 75% segura, mejor devuelve "?"
+        if (maxProbability < 0.75f) {
+            return "?"
         }
+
+        return labels[maxIndex]
+    }
+
+    // Función auxiliar para leer el archivo del modelo en memoria de forma ultra rápida
+    private fun loadModelFile(context: Context, modelPath: String): MappedByteBuffer {
+        val fileDescriptor = context.assets.openFd(modelPath)
+        val inputStream = FileInputStream(fileDescriptor.fileDescriptor)
+        val fileChannel = inputStream.channel
+        val startOffset = fileDescriptor.startOffset
+        val declaredLength = fileDescriptor.declaredLength
+        return fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength)
     }
 }
